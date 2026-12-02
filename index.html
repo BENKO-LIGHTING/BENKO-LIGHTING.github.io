@@ -1216,7 +1216,7 @@ const priceOf=c=>{const v=pval(c);return v==null?"":fmtP(v)};
 function shareText(p,short){const L=[(short?"▪️ ":"")+p.name];if(p.model)L.push("דגם: "+p.model);
  L.push(...specRows(p).filter(([k])=>!["יעילות","כמות באריזה","מתח","פאזה"].includes(k)||(k==="מתח"&&p.v!=="230V")).map(([k,v])=>k+": "+v));
  if(p.mfg)L.push("זמן אספקה: ייצור – 30 ימי עבודה");
- L.push(p.vars.some(v=>!v.nc)?"מק\"טים:":"דגמים:");p.vars.forEach(v=>L.push(`• ${v.nc?"":v.c+" – "}${[v.sz,v.col,v.k,v.w!==p.w?v.w:""].filter(Boolean).join(", ")||p.short}${priceOf(v.c)?" – "+priceOf(v.c)+(v.u?" "+v.u:""):""}`));
+ L.push(p.vars.some(v=>!v.nc)?"מק\"טים:":"דגמים:");vGroups(p).forEach(g=>{const v=g.v;L.push(`• ${v.nc?"":gCodes(g)+" – "}${[v.sz,v.col,v.k,v.w!==p.w?v.w:""].filter(Boolean).join(", ")||p.short}${priceOf(v.c)?" – "+priceOf(v.c)+(v.u?" "+v.u:""):""}`)});
  if(p.vars.some(v=>priceOf(v.c)))L.push("המחירים "+vatL());else if(!short)L.push("מחיר: לפי הצעת מחיר");
  if(p.url)L.push("תמונות ופרטים: "+p.url);return L.join("\n")}
 const ICO=s=>s.replace("<svg","<svg style='width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2'");
@@ -1249,7 +1249,7 @@ function openP(id,push=true){
    <button class="btn" id="simbtn">${ICO('<svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/></svg>')}דגמים דומים</button></div>
   <div><h3 class="sub">מפרט</h3><dl class="spec">${specRows(p).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>
   <div><h3 class="sub">${allNc?"דגמים ומחירים":"מק\"טים להזמנה"}</h3><div class="vt-wrap"><table class="vt"><thead><tr>${allNc?"":"<th>מק\"ט</th>"}${hasSz?"<th>מידה</th>":""}${hasCol?"<th>צבע גוף</th>":""}${hasK?"<th>גוון</th>":""}${mw?"<th>הספק</th>":""}<th>מחיר <small style="font-weight:400">${vatL()}</small></th><th></th></tr></thead><tbody>
-   ${p.vars.map(v=>`<tr>${allNc?"":`<td class="code">${v.nc?"—":esc(v.c)}</td>`}${hasSz?`<td>${esc(v.sz||"—")}</td>`:""}${hasCol?`<td>${v.col?`<span class="sw" style="display:inline-flex;vertical-align:middle;margin-left:6px"><i style="background:${swatch(v.col)}"></i></span>${esc(v.col)}`:"—"}</td>`:""}${hasK?`<td class="ltr">${esc(v.k||ksAll(p).join("/")||"—")}</td>`:""}${mw?`<td class="ltr">${esc(v.w)}</td>`:""}<td class="price${priceOf(v.c)?"":" none"}"><span class="ltr">${priceOf(v.c)||"לפי הצעה"}</span>${priceOf(v.c)&&v.u?` <small class="pu">${esc(v.u)}</small>`:""}</td><td>${v.nc?"":`<button class="cpy" data-c="${esc(v.c)}">העתק</button>`}</td></tr>`).join("")}
+   ${vGroups(p).map(g=>{const v=g.v;return `<tr>${allNc?"":`<td class="code">${v.nc?"—":esc(gCodes(g))}</td>`}${hasSz?`<td>${esc(v.sz||"—")}</td>`:""}${hasCol?`<td>${v.col?`<span class="sw" style="display:inline-flex;vertical-align:middle;margin-left:6px"><i style="background:${swatch(v.col)}"></i></span>${esc(v.col)}`:"—"}</td>`:""}${hasK?`<td class="ltr">${esc(v.k||ksAll(p).join("/")||"—")}</td>`:""}${mw?`<td class="ltr">${esc(v.w)}</td>`:""}<td class="price${priceOf(v.c)?"":" none"}"><span class="ltr">${priceOf(v.c)||"לפי הצעה"}</span>${priceOf(v.c)&&v.u?` <small class="pu">${esc(v.u)}</small>`:""}</td><td>${v.nc?"":`<button class="cpy" data-c="${esc(v.c)}">העתק</button>`}</td></tr>`}).join("")}
    </tbody></table></div>${p.oldsku?`<div class="oldsku">מק"ט באתר הישן: <span class="mono">${p.oldsku}</span></div>`:""}</div>
   ${p.url?`<a class="btn" target="_blank" rel="noopener" href="${esc(p.url)}" style="align-self:flex-start">לדף המוצר באתר בנקו ↗</a>`:""}
  </div>`;
@@ -1307,7 +1307,7 @@ function specHTML(p,img){const w=p.w||"";const wm=p.short.match(/\d+(\.\d+)?W\b/
  const key=[["הספק",w?wN(w)||n1(w):"","W"],["שטף אור",n1(p.lm)||"","lm"],["CRI",p.cri?">"+p.cri:"",""],["זווית",p.deg?p.deg:"","°"]];
  const rows=specRows(p).filter(([k])=>k!=="יעילות");
  const hasCol=p.vars.some(v=>v.col),hasK=p.vars.some(v=>v.k),mw=new Set(p.vars.map(v=>v.w)).size>1,hasSz=p.vars.some(v=>v.sz),nc=p.vars.every(v=>v.nc);
- const V=p.vars.slice(0,24),two=V.length>4;const draw=specDraw(p);
+ const V=vGroups(p).map(g=>Object.assign({},g.v,{c:gCodes(g)})).slice(0,24),two=V.length>4;const draw=specDraw(p);
  const vrow=v=>`<tr>${nc?"":`<td class="m">${esc(v.c)}</td>`}${hasSz?`<td>${esc(v.sz||"—")}</td>`:""}${hasCol?`<td>${v.col?`<i class="sw" style="background:${swatch(v.col)}"></i>${esc(v.col)}`:"—"}</td>`:""}${hasK?`<td>${v.k?`<b class="kt" style="background:${kcol(v.k)}">${esc(v.k)}</b>`:"—"}</td>`:""}${mw?`<td class="m">${esc(v.w)}</td>`:""}</tr>`;
  const vhead=`<tr>${nc?"":"<th>מק\"ט</th>"}${hasSz?"<th>מידה</th>":""}${hasCol?"<th>צבע גוף</th>":""}${hasK?"<th>גוון אור</th>":""}${mw?"<th>הספק</th>":""}</tr>`;
  const vt=list=>`<table class="svt">${vhead}${list.map(vrow).join("")}</table>`;
@@ -1340,7 +1340,7 @@ async function makeSpec(p,btn){if(btn.dataset.busy)return;btn.dataset.busy=1;btn
   try{await Promise.all(["800 40px Rubik","500 14px Rubik","400 12px 'IBM Plex Mono'"].map(f=>document.fonts.load(f)))}catch(_){}
   const host=document.createElement("div");host.className="sp-host";host.innerHTML=`<div class="specpg" dir="rtl">${specHTML(p,img)}</div>`;document.body.appendChild(host);
   await Promise.all([...host.querySelectorAll("img")].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
-  {const g=host.querySelector(".sp-grow"),more=host.querySelector(".sp-more");let shown=host.querySelectorAll(".svt tr:not(:first-child)").length;const total=host.querySelector(".svt")?p.vars.length:0;let guard=60;
+  {const g=host.querySelector(".sp-grow"),more=host.querySelector(".sp-more");let shown=host.querySelectorAll(".svt tr:not(:first-child)").length;const total=host.querySelector(".svt")?vGroups(p).length:0;let guard=60;
    const fit=()=>{if(shown<total){more.hidden=false;more.textContent=`· מוצגים ${shown} מתוך ${total} מק"טים. הרשימה המלאה בקטלוג בנקו.`}};fit();
    while(g.scrollHeight>g.clientHeight+1&&guard--){const ts=[...host.querySelectorAll(".svt")];const t=ts.sort((a,b)=>b.rows.length-a.rows.length)[0];if(!t||t.rows.length<=2)break;t.deleteRow(-1);shown--;fit()}}
   const cv=await html2canvas(host.firstChild,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false});host.remove();
@@ -1382,11 +1382,15 @@ let CART=[];try{CART=JSON.parse(localStorage.getItem("benko-cart")||"[]").filter
 const saveCart=()=>{try{localStorage.setItem("benko-cart",JSON.stringify(CART))}catch(_){}updCart()};
 function updCart(){const n=CART.reduce((a,l)=>a+l.qty,0);$("#cn1").textContent=n;$("#cartbtn").classList.toggle("has",n>0)}
 const vLabel=(p,v)=>[v.sz,v.col,v.k&&!/\//.test(v.k)?v.k:"",new Set(p.vars.map(x=>x.w)).size>1?v.w:""].filter(Boolean).join(" · ")||v.w||"";
+/* איחוד וריאציות זהות (אותה מידה/צבע/גוון/הספק/מחיר) – מק"טים כפולים מוצגים כאפשרות אחת */
+function vGroups(p){const m=new Map(),out=[];p.vars.forEach((v,i)=>{const k=[v.sz||"",v.col||"",v.k||"",v.w||"",v.u||"",v.nc?1:0,PRICES[v.c]||""].join("|");let g=m.get(k);if(!g){g={i,v,codes:[],idx:[]};m.set(k,g);out.push(g)}else if(pval(g.v.c)==null&&pval(v.c)!=null){g.i=i;g.v=v}g.codes.push(v.c);g.idx.push(i)});
+ const lc={};out.forEach(g=>{const l=vLabel(p,g.v);lc[l]=(lc[l]||0)+1});out.forEach(g=>{g.amb=lc[vLabel(p,g.v)]>1});return out}
+const gCodes=g=>g.v.nc?"":(()=>{const c=[g.v.c,...g.codes.filter(x=>x!==g.v.c)];return c.join(" / ")})();
 const finOpts=p=>p.vars.some(v=>v.col)?[]:p.cols.length>1?p.cols:[];
 const lineP=l=>{const p=DATA.find(x=>x.id===l.id),v=p&&p.vars[l.vi];return v?pval(v.c):null};
 function orderBox(p,st){
- const fo=finOpts(p),vs=p.vars;
- const vOpts=vs.length>1?`<div class="olbl">${vs.some(v=>v.sz)?"מידה והספק":vs.some(v=>v.col)?"צבע גוף":"דגם"}</div><div class="opts">${vs.map((v,i)=>{const pr=priceOf(v.c);return `<button class="opt" data-ov="${i}" aria-pressed="${i===st.vi}">${v.col&&!v.sz?`<span class="dot" style="background:${swatch(v.col)}"></span>`:""}${esc(vLabel(p,v)||"דגם "+(i+1))}${pr?`<span class="pr ltr">${pr}</span>`:""}</button>`}).join("")}</div>`:"";
+ const fo=finOpts(p),vs=p.vars,G=vGroups(p);if(!G.some(g=>g.i===st.vi)){const h=G.find(g=>g.idx.includes(st.vi));if(h)st.vi=h.i}
+ const vOpts=G.length>1?`<div class="olbl">${vs.some(v=>v.sz)?"מידה והספק":vs.some(v=>v.col)?"צבע גוף":"דגם"}</div><div class="opts">${G.map((g,n)=>{const v=g.v,i=g.i,pr=priceOf(v.c);return `<button class="opt" data-ov="${i}" aria-pressed="${i===st.vi}">${v.col&&!v.sz?`<span class="dot" style="background:${swatch(v.col)}"></span>`:""}${esc((vLabel(p,v)||"דגם "+(n+1))+(g.amb&&!v.nc?" · "+v.c:""))}${pr?`<span class="pr ltr">${pr}</span>`:""}</button>`}).join("")}</div>`:"";
  const fOpts=fo.length?`<div class="olbl">גימור / צבע</div><div class="opts">${fo.map((c,i)=>`<button class="opt" data-of="${i}" aria-pressed="${i===st.fi}"><span class="dot" style="background:${swatch(c)}"></span>${esc(c)}</button>`).join("")}</div>`:(p.cols.length===1?`<div class="onote">גימור: ${esc(p.cols[0])}</div>`:"");
  const v=vs[st.vi],pr=pval(v.c);
  return `<div class="order" id="ordbox"><div class="ohd"><b>הזמנה</b><span class="ltr">${pr!=null?fmtP(pr*st.qty):"מחיר לפי הצעה"}</span></div>${vOpts}${fOpts}
