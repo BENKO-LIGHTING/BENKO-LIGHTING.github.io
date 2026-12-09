@@ -275,7 +275,7 @@ function bkKeyC(){if(BK_C)return BK_C;let k=null;try{const h=location.hash.match
 async function bkLoadClr(){bkKeyC();const d=await bkOpen("s/c.json");if(d)return d;const c=bkKeyC();if(c){const d2=await bkOpen("s/c2.json",c);if(d2){document.body.classList.add("clronly");return d2}try{localStorage.removeItem(BK_KEYC)}catch(_){}}throw "locked"}
 /* ===== טעינה ===== */
 Promise.all([bkLoadClr(),fetch("c/img.json").then(r=>r.json()).catch(()=>({}))]).then(([a,b])=>{
-  ITEMS=a;IMG=b;ITEMS.forEach(x=>BY[x.c]=x);
+  ITEMS=a.filter(x=>x.s>0);IMG=b;ITEMS.forEach(x=>BY[x.c]=x);   // stock 0 → hidden (stock is synced twice a day)
   {const s={},n={};ITEMS.forEach(x=>{s[x.g]=(s[x.g]||0)+sale(x);n[x.g]=(n[x.g]||0)+1});for(const g in s)GRANK[g]=s[g]/n[g];}
   for(const c in cart){if(!BY[c]||cart[c]<=0)delete cart[c];else cart[c]=Math.min(cart[c],BY[c].s)}
   $("#maxd").textContent=Math.max(...ITEMS.map(x=>x.d));
