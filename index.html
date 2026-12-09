@@ -521,6 +521,7 @@ footer.big nav a{color:#f4f4f2;text-decoration:none;border-bottom:1px solid #4a4
 .qty span{min-width:26px;text-align:center;font-family:var(--f-mono)}
 .primary{flex:1;min-width:160px;border:0;border-radius:999px;background:var(--ink);color:var(--on-ink);padding:12px 18px;font-weight:600;cursor:pointer}
 .onote{font-size:12.5px;color:var(--muted)}
+.stk{font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px}.stk::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.stk.in{color:#40725f}.stk.out{color:#a54a58}.stk small{font-weight:400;color:var(--muted)}.opt.oos{opacity:.6}.opt.oos::after{content:"אזל";font-size:11px;color:#a54a58}.badge.oos{background:#a54a58}
 .li.cl{grid-template-columns:64px 1fr auto}
 .li.cl span{display:block}
 .li.cl .lp{font-family:var(--f-mono);color:var(--ink);font-size:13px;text-align:right}
@@ -752,6 +753,11 @@ function pval(c){const b=PRICES[c];if(!b)return null;let v=b;if(PSET.mode==="cus
 const fmtP=v=>"₪"+(PSET.mode==="cust"?Math.round(v):Math.round(v*100)/100).toLocaleString("he-IL",{maximumFractionDigits:2});
 const minP=p=>{let m=null;for(const v of p.vars){const x=pval(v.c);if(x!=null&&(m==null||x<m))m=x}return m};
 const multiP=p=>new Set(p.vars.map(v=>PRICES[v.c]).filter(Boolean)).size>1;
+/* stock: stock.json, updated by the stock sync (in / out only, no quantities) */
+const STOCK={ok:false,out:new Set(),t:""};
+const gOut=codes=>STOCK.ok&&codes.length>0&&codes.every(c=>c&&STOCK.out.has(c));
+const pOut=p=>gOut(p.vars.filter(v=>!v.nc).map(v=>v.c));
+const stkWhen=()=>{const d=new Date(STOCK.t);return isNaN(d)?"":d.toLocaleString("he-IL",{timeZone:"Asia/Jerusalem",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"})};
 const vatL=()=>PSET.vat?"כולל מע\"מ":"לפני מע\"מ";
 const DEPTS=[["תאורת_פנים","תאורת פנים"],["תאורת_חוץ","תאורת חוץ"],["אביזרים","אביזרים"],["דרים_לייט","דרים לייט · בייצור"],["מבצעים","חיסולים עד 90%"]];
 const DL=Object.fromEntries(DEPTS);const CLR_N=716;
@@ -996,6 +1002,7 @@ function card(p){
  if(isWet(p))b.push(`<span class="badge ip">${esc(p.ip||"IP")}</span>`);
  if(p.tags.includes("טרימלס")&&p.rec!=="trimless")b.push(`<span class="badge">טרימלס</span>`);
  if(p.dept==="מבצעים")b.push(`<span class="badge sale">מבצע</span>`);
+ if(pOut(p))b.push(`<span class="badge oos">אזל מהמלאי</span>`);
  if(p.mfg)b.push(`<span class="badge mfg">ייצור · 30 י״ע</span>`);
  const m=[];
  if(p.cut)m.push(`<span class="ltr">${fmtCut(p)}</span>`);
@@ -1390,10 +1397,11 @@ const finOpts=p=>p.vars.some(v=>v.col)?[]:p.cols.length>1?p.cols:[];
 const lineP=l=>{const p=DATA.find(x=>x.id===l.id),v=p&&p.vars[l.vi];return v?pval(v.c):null};
 function orderBox(p,st){
  const fo=finOpts(p),vs=p.vars,G=vGroups(p);if(!G.some(g=>g.i===st.vi)){const h=G.find(g=>g.idx.includes(st.vi));if(h)st.vi=h.i}
- const vOpts=G.length>1?`<div class="olbl">${vs.some(v=>v.sz)?"מידה והספק":vs.some(v=>v.col)?"צבע גוף":"דגם"}</div><div class="opts">${G.map((g,n)=>{const v=g.v,i=g.i,pr=priceOf(v.c);return `<button class="opt" data-ov="${i}" aria-pressed="${i===st.vi}">${v.col&&!v.sz?`<span class="dot" style="background:${swatch(v.col)}"></span>`:""}${esc((vLabel(p,v)||"דגם "+(n+1))+(g.amb&&!v.nc?" · "+v.c:""))}${pr?`<span class="pr ltr">${pr}</span>`:""}</button>`}).join("")}</div>`:"";
+ const vOpts=G.length>1?`<div class="olbl">${vs.some(v=>v.sz)?"מידה והספק":vs.some(v=>v.col)?"צבע גוף":"דגם"}</div><div class="opts">${G.map((g,n)=>{const v=g.v,i=g.i,pr=priceOf(v.c);return `<button class="opt${!v.nc&&gOut(g.codes)?" oos":""}" data-ov="${i}" aria-pressed="${i===st.vi}">${v.col&&!v.sz?`<span class="dot" style="background:${swatch(v.col)}"></span>`:""}${esc((vLabel(p,v)||"דגם "+(n+1))+(g.amb&&!v.nc?" · "+v.c:""))}${pr?`<span class="pr ltr">${pr}</span>`:""}</button>`}).join("")}</div>`:"";
  const fOpts=fo.length?`<div class="olbl">גימור / צבע</div><div class="opts">${fo.map((c,i)=>`<button class="opt" data-of="${i}" aria-pressed="${i===st.fi}"><span class="dot" style="background:${swatch(c)}"></span>${esc(c)}</button>`).join("")}</div>`:(p.cols.length===1?`<div class="onote">גימור: ${esc(p.cols[0])}</div>`:"");
- const v=vs[st.vi],pr=pval(v.c);
- return `<div class="order" id="ordbox"><div class="ohd"><b>הזמנה</b><span class="ltr">${pr!=null?fmtP(pr*st.qty):"מחיר לפי הצעה"}</span></div>${vOpts}${fOpts}
+ const v=vs[st.vi],pr=pval(v.c),sg=G.find(g=>g.i===st.vi)||{codes:[v.c]};
+ const stk=STOCK.ok&&!v.nc&&!p.mfg?`<div class="stk ${gOut(sg.codes)?"out\">אזל מהמלאי":"in\">במלאי"}${stkWhen()?` <small>· עודכן ${stkWhen()}</small>`:""}</div>`:"";
+ return `<div class="order" id="ordbox"><div class="ohd"><b>הזמנה</b><span class="ltr">${pr!=null?fmtP(pr*st.qty):"מחיר לפי הצעה"}</span></div>${vOpts}${fOpts}${stk}
   <div class="buy"><div class="qty"><button data-oq="1" aria-label="הוספת יחידה">+</button><span>${st.qty}</span><button data-oq="-1" aria-label="הורדת יחידה">−</button></div>
   <button class="primary" id="oadd">הוספה לסל ההזמנה</button></div>
   ${p.mfg?`<div class="onote">ייצור 30 ימי עבודה ממועד אישור ההזמנה.</div>`:""}</div>`;
@@ -1516,6 +1524,7 @@ async function bkOpen(url){const k=bkKey();if(!k||!window.crypto||!crypto.subtle
 
 bkKey();document.body.classList.add("locked");
 updCounts();render();fromHash();
+fetch("stock.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!d||!Array.isArray(d.out))return;STOCK.out=new Set(d.out);STOCK.t=d.t||"";STOCK.ok=true;try{applyPS()}catch(_){render()}}).catch(()=>{});
 bkOpen("s/p.json").then(d=>{if(!d)return;Object.assign(PRICES,d);document.body.classList.remove("locked");try{applyPS()}catch(_){render()}});
 
 

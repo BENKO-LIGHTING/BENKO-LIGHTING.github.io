@@ -1,0 +1,42 @@
+name: עדכון מלאי
+
+# 8:00 and 14:00 Israel time. GitHub schedules run in UTC, so both summer (UTC+3) and winter (UTC+2)
+# times are listed; the first step skips the run that doesn't match the Israel clock.
+on:
+  schedule:
+    - cron: '0 5,6,11,12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: stock
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Israel time check
+        id: when
+        run: |
+          h=$(TZ=Asia/Jerusalem date +%H)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$h" = "08" ] || [ "$h" = "14" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "skip: Israel hour $h"; fi
+      - uses: actions/checkout@v4
+        if: steps.when.outputs.go == '1'
+      - uses: actions/setup-node@v4
+        if: steps.when.outputs.go == '1'
+        with:
+          node-version: 22
+      - name: Pull stock
+        if: steps.when.outputs.go == '1'
+        run: node scripts/sync-stock.mjs
+      - name: Commit
+        if: steps.when.outputs.go == '1'
+        run: |
+          git config user.name "benko-stock-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stock.json
+          git diff --cached --quiet && exit 0
+          git commit -m "עדכון מלאי $(TZ=Asia/Jerusalem date '+%d/%m %H:%M')"
+          git push
