@@ -40,7 +40,7 @@ export async function openBenko() {
     const run = async (batch) => {
       const j = await ask(batch, model);
       if (!j.ERROR && Array.isArray(j.ProductsIDList)) {
-        j.ProductsIDList.forEach((c, k) => out.set(String(c), { stock: +j.StockList[k], ex: +j.PriceWithOutTaxList[k], inc: +j.PriceWithTaxList[k], pl: +(j.PlPrcList || [])[k] }));
+        j.ProductsIDList.forEach((c, k) => out.set(String(c), { stock: +(j.StockList || [])[k], ex: +(j.PriceWithOutTaxList || [])[k], inc: +(j.PriceWithTaxList || [])[k], pl: +(j.PlPrcList || [])[k] }));
         return;
       }
       lastErr = String(j.ERROR || 'no list').slice(0, 200);
