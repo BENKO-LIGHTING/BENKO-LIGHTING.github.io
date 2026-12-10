@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
+    inputs:
+      via_login:
+        description: 'לבדוק דרך המשתמש (בלי לנסות קודם את הבדיקה הפתוחה)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -32,17 +37,28 @@ jobs:
         if: steps.when.outputs.go == '1'
         with:
           node-version: 22
-      - name: Pull stock
-        if: steps.when.outputs.go == '1'
-        run: node scripts/sync-stock.mjs
-      - name: Pull clearance stock
-        if: steps.when.outputs.go == '1'
+      - name: Pull stock (open check)
+        id: open
+        if: steps.when.outputs.go == '1' && inputs.via_login != true
+        continue-on-error: true
         env:
           BK_KEY: ${{ secrets.BK_KEY }}
           BK_CKEY: ${{ secrets.BK_CKEY }}
+        run: bash scripts/pull-stock.sh
+      - name: Pull stock (signed in, when the open check fails)
+        if: steps.when.outputs.go == '1' && (inputs.via_login == true || steps.open.outcome == 'failure')
+        env:
+          STOCK_VIA_LOGIN: '1'
+          BENKO_USER: ${{ secrets.BENKO_USER }}
+          BENKO_PASS: ${{ secrets.BENKO_PASS }}
+          BK_KEY: ${{ secrets.BK_KEY }}
+          BK_CKEY: ${{ secrets.BK_CKEY }}
         run: |
-          if [ -z "$BK_KEY" ] || [ -z "$BK_CKEY" ]; then echo "::warning::clearance skipped: add the BK_KEY and BK_CKEY secrets"; exit 0; fi
-          node scripts/sync-clearance.mjs
+          echo "::warning::stock is being read as the signed-in account"
+          git checkout -- stock.json s/c.json s/c2.json
+          npm i --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+          bash scripts/pull-stock.sh
       - name: Commit
         if: steps.when.outputs.go == '1'
         run: |

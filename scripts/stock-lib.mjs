@@ -21,8 +21,21 @@ async function batchCheck(batch, tries = 3) {
   }
 }
 
-/** codes → Map(code → quantity in stock) */
+/**
+ * codes → Map(code → quantity in stock).
+ * STOCK_VIA_LOGIN=1 asks as the signed-in account (BENKO_USER / BENKO_PASS) instead of the open check;
+ * the workflow switches to it by itself when the open check fails. Only stock is taken either way.
+ */
 export async function checkStock(codes, size = 200) {
+  if (process.env.STOCK_VIA_LOGIN === '1') {
+    const { openBenko } = await import('./benko-session.mjs');
+    const s = await openBenko();
+    try {
+      const all = await s.stockAndPrice(codes);
+      console.log('stock: asked as the signed-in account');
+      return new Map([...all].filter(([, x]) => Number.isFinite(x.stock)).map(([c, x]) => [c, x.stock]));
+    } finally { await s.close(); }
+  }
   const m = new Map();
   for (let i = 0; i < codes.length; i += size) for (const [c, n] of await batchCheck(codes.slice(i, i + size))) if (Number.isFinite(n)) m.set(c, n);
   return m;

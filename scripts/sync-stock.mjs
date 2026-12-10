@@ -16,6 +16,8 @@ const stock = await checkStock(codes, BATCH);
 const seen = stock.size;
 const out = [...stock].filter(([, n]) => !(n > 0)).map(([c]) => c);
 if (seen < codes.length * 0.9) throw new Error(`answer covered only ${seen}/${codes.length} codes, refusing to write`);
+// The open check answering 0 for nearly everything means it changed, not that the stock is gone.
+if (out.length > seen * 0.8) throw new Error(`${out.length}/${seen} codes at 0, not writing`);
 out.sort();
 fs.writeFileSync('stock.json', JSON.stringify({ t: new Date().toISOString(), out }) + '\n');
 console.log(`stock.json: ${seen} codes checked, ${out.length} out of stock`);
