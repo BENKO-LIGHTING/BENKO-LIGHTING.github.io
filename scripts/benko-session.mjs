@@ -23,22 +23,22 @@ export async function openBenko() {
   if (!who.login || who.login === '0') { await browser.close(); throw new Error('login failed: check BENKO_USER / BENKO_PASS'); }
 
   /** codes → Map(code → { stock, ex, inc }) as this account sees them (ex = before VAT). */
-  const ask = (batch) => page.evaluate(async (batch) => {
-    const r = await fetch('/bsmart/BSmartFreeHTMLs/BSmartFreeAJX.aspx?Action=GetStockAndPriceJson&userPriceModel=1', {
+  const ask = (batch, model) => page.evaluate(async ([batch, model]) => {
+    const r = await fetch('/bsmart/BSmartFreeHTMLs/BSmartFreeAJX.aspx?Action=GetStockAndPriceJson&userPriceModel=' + model, {
       method: 'POST', credentials: 'include',
       headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8', 'x-requested-with': 'XMLHttpRequest' },
       body: 'prodid=' + encodeURIComponent(batch.join(';')),
     });
     const t = await r.text();
     try { return JSON.parse(t.replace(/<div.*?>.*?<\/div>/gis, '')); } catch (_) { return { ERROR: `HTTP ${r.status}, not JSON (${t.length} chars, starts ${JSON.stringify(t.slice(0, 40))})` }; }
-  }, batch);
+  }, [batch, model]);
 
-  /** codes → Map(code → { stock, ex, inc, pl }) as this account sees them (ex = before VAT). */
-  async function stockAndPrice(codes, size = 100) {
+  /** codes → Map(code → { stock, ex, inc, pl }) as this account sees them (ex = before VAT). model 0 = stock without the account's price lookup. */
+  async function stockAndPrice(codes, { size = 100, model = 1 } = {}) {
     const out = new Map();
     let failed = 0, lastErr = '';
     const run = async (batch) => {
-      const j = await ask(batch);
+      const j = await ask(batch, model);
       if (!j.ERROR && Array.isArray(j.ProductsIDList)) {
         j.ProductsIDList.forEach((c, k) => out.set(String(c), { stock: +j.StockList[k], ex: +j.PriceWithOutTaxList[k], inc: +j.PriceWithTaxList[k], pl: +(j.PlPrcList || [])[k] }));
         return;

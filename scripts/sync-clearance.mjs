@@ -34,7 +34,9 @@ const a = await open('s/c.json', K), b = await open('s/c2.json', KC);
 if (!Array.isArray(a.data) || !a.data.length) throw new Error('s/c.json: no items');
 
 const stock = await checkStock([...new Set(a.data.map((x) => String(x.c)))]);
-if (stock.size < a.data.length * 0.9) throw new Error(`answer covered only ${stock.size}/${a.data.length} items, not writing`);
+// Items without an answer keep their last stock; too few answers means something is wrong.
+if (stock.size < a.data.length * 0.5) throw new Error(`answer covered only ${stock.size}/${a.data.length} items, not writing`);
+if (stock.size < a.data.length) console.log(`clearance: ${a.data.length - stock.size} items without an answer keep their last stock`);
 
 let changed = 0;
 const upd = (items) => items.forEach((x) => {

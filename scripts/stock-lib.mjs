@@ -31,7 +31,7 @@ export async function checkStock(codes, size = 200) {
     const { openBenko } = await import('./benko-session.mjs');
     const s = await openBenko();
     try {
-      const all = await s.stockAndPrice(codes);
+      const all = await s.stockAndPrice(codes, { model: 0 });
       console.log('stock: asked as the signed-in account');
       return new Map([...all].filter(([, x]) => Number.isFinite(x.stock)).map(([c, x]) => [c, x.stock]));
     } finally { await s.close(); }
