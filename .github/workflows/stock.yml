@@ -1,10 +1,11 @@
 name: עדכון מלאי
 
-# 8:00 and 14:00 Israel time. GitHub schedules run in UTC, so both summer (UTC+3) and winter (UTC+2)
-# times are listed; the first step skips the run that doesn't match the Israel clock.
+# 8:00 and 14:00 Israel time. GitHub often delays or drops scheduled runs, so this wakes every hour
+# and only updates when a slot is due: after 8:00 with no update since 8:00 today, or after 14:00
+# with none since 14:00. A late wake-up still catches up; extra wake-ups do nothing.
 on:
   schedule:
-    - cron: '0 5,6,11,12 * * *'
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -17,13 +18,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Israel time check
+      - uses: actions/checkout@v4
+      - name: Is an update due?
         id: when
         run: |
-          h=$(TZ=Asia/Jerusalem date +%H)
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$h" = "08" ] || [ "$h" = "14" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "skip: Israel hour $h"; fi
-      - uses: actions/checkout@v4
-        if: steps.when.outputs.go == '1'
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          last=$(node -e "try{console.log(Math.floor(Date.parse(JSON.parse(require('fs').readFileSync('stock.json','utf8')).t)/1000)||0)}catch(_){console.log(0)}")
+          h=$(TZ=Asia/Jerusalem date +%-H); today=$(TZ=Asia/Jerusalem date +%F)
+          if [ "$h" -ge 14 ]; then slot="$today 14:00"; elif [ "$h" -ge 8 ]; then slot="$today 08:00"; else echo "night, nothing due"; exit 0; fi
+          due=$(TZ=Asia/Jerusalem date -d "$slot" +%s)
+          if [ "$last" -lt "$due" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; echo "due: $slot"; else echo "already updated for $slot"; fi
       - uses: actions/setup-node@v4
         if: steps.when.outputs.go == '1'
         with:
