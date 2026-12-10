@@ -1,0 +1,39 @@
+name: בדיקת מחירים (בלי שינוי)
+
+# Manual only. Signs in to benko.co.il and compares that account's prices with the store prices.
+# Nothing on the site changes; the report is written encrypted (see scripts/check-prices.mjs).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: stock
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install browser
+        run: |
+          npm i --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Compare prices
+        env:
+          BK_KEY: ${{ secrets.BK_KEY }}
+          BENKO_USER: ${{ secrets.BENKO_USER }}
+          BENKO_PASS: ${{ secrets.BENKO_PASS }}
+        run: node scripts/check-prices.mjs
+      - name: Save the encrypted report
+        run: |
+          git config user.name "benko-stock-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/price-check.enc.json
+          git diff --cached --quiet && exit 0
+          git commit -m "בדיקת מחירים (מוצפן)"
+          git pull --rebase -q && git push
